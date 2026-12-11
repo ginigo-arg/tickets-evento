@@ -1,36 +1,41 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Tickets del evento
 
-## Getting Started
+Venta de entradas con pago por transferencia, validación manual y QR por email.
 
-First, run the development server:
+**Stack:** Next.js (App Router) · Supabase (Postgres, Auth, Storage) · Resend · Vercel
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Flujo
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+1. El comprador completa la orden (nombre, apellido, DNI, email, teléfono, cantidad).
+2. Ve los datos bancarios y sube el comprobante de transferencia.
+3. Un admin revisa el comprobante en el panel y aprueba la orden.
+4. Se generan los tickets (uno por entrada) y se envía el QR por email.
+5. En la puerta, un admin logueado escanea el QR desde el teléfono y el ticket queda usado.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Estados de orden: `pending_payment` → `proof_uploaded` → `completed` (o `cancelled`).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Puesta en marcha
 
-## Learn More
+1. Crear un proyecto en [Supabase](https://supabase.com).
+2. En **SQL Editor**, correr `supabase/migrations/0001_init.sql`.
+3. Editar los datos del evento en `supabase/seed.sql` (nombre, fecha, precio, CBU/alias) y correrlo.
+4. En **Authentication > Users**, crear un usuario por admin y darle permiso con el `insert into public.admins` del final de `seed.sql`.
+5. Copiar `.env.example` a `.env.local` y completar las claves.
+6. `npm install && npm run dev`
 
-To learn more about Next.js, take a look at the following resources:
+## Base de datos
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Tabla | Para qué |
+| --- | --- |
+| `event_settings` | Una fila con datos del evento, cupo (600), precio y datos bancarios |
+| `orders` | Órdenes del comprador con estado y ruta del comprobante |
+| `tickets` | Una fila por entrada; el QR contiene `token` |
+| `admins` | Usuarios de Supabase Auth habilitados para el panel y el escaneo |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Funciones (RPC):
 
-## Deploy on Vercel
+- `create_order(...)`: crea la orden controlando cupo y máximo por orden. Solo desde el servidor.
+- `approve_order(order_id)`: marca la orden como completada y emite los tickets. Solo admins, idempotente.
+- `redeem_ticket(token)`: canjea un QR de forma atómica. Devuelve `ok`, `already_used`, `void` o `not_found`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Los comprobantes van al bucket privado `comprobantes` (JPG, PNG, WEBP o PDF, máx. 5 MB).
