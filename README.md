@@ -39,3 +39,19 @@ Funciones (RPC):
 - `redeem_ticket(token)`: canjea un QR de forma atómica. Devuelve `ok`, `already_used`, `void` o `not_found`.
 
 Los comprobantes van al bucket privado `comprobantes` (JPG, PNG, WEBP o PDF, máx. 5 MB).
+
+## Desarrollo local (opcional)
+
+Con Docker instalado podés levantar Supabase local con la migración y el seed ya aplicados:
+
+```bash
+npx supabase start
+```
+
+Copiá la URL y las claves que imprime a `.env.local`.
+
+## Rutas
+
+- `/`: landing con datos del evento, precio y estado de la venta.
+- `/comprar`: formulario de orden (nombre, apellido, DNI, email, teléfono, cantidad).
+- `/orden/[token]`: link privado del comprador con datos bancarios, subida del comprobante y estado.
